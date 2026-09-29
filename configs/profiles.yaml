@@ -1,0 +1,48 @@
+profiles:
+  weak:      # attacker can only add delays
+    - FLOW_DURATION_MILLISECONDS
+    - SRC_TO_DST_IAT_MIN
+    - SRC_TO_DST_IAT_MAX
+    - SRC_TO_DST_IAT_AVG
+    - SRC_TO_DST_IAT_STDDEV
+  medium:    # weak + packet-size padding on the attacker's side
+    - FLOW_DURATION_MILLISECONDS
+    - SRC_TO_DST_IAT_MIN
+    - SRC_TO_DST_IAT_MAX
+    - SRC_TO_DST_IAT_AVG
+    - SRC_TO_DST_IAT_STDDEV
+    - IN_BYTES
+    - SRC_TO_DST_SECOND_BYTES
+    - LONGEST_FLOW_PKT
+    - SHORTEST_FLOW_PKT
+    - MIN_IP_PKT_LEN
+    - MAX_IP_PKT_LEN
+    - NUM_PKTS_UP_TO_128_BYTES
+    - NUM_PKTS_128_TO_256_BYTES
+    - NUM_PKTS_256_TO_512_BYTES
+    - NUM_PKTS_512_TO_1024_BYTES
+    - NUM_PKTS_1024_TO_1514_BYTES
+  strong:    # medium + packet count, flags, TTL, window (conditionally mutable)
+    - FLOW_DURATION_MILLISECONDS
+    - SRC_TO_DST_IAT_MIN
+    - SRC_TO_DST_IAT_MAX
+    - SRC_TO_DST_IAT_AVG
+    - SRC_TO_DST_IAT_STDDEV
+    - IN_BYTES
+    - IN_PKTS
+    - SRC_TO_DST_SECOND_BYTES
+    - LONGEST_FLOW_PKT
+    - SHORTEST_FLOW_PKT
+    - MIN_IP_PKT_LEN
+    - MAX_IP_PKT_LEN
+    - NUM_PKTS_UP_TO_128_BYTES
+    - NUM_PKTS_128_TO_256_BYTES
+    - NUM_PKTS_256_TO_512_BYTES
+    - NUM_PKTS_512_TO_1024_BYTES
+    - NUM_PKTS_1024_TO_1514_BYTES
+    - TCP_FLAGS
+    - CLIENT_TCP_FLAGS
+    - MIN_TTL
+    - MAX_TTL
+    - TCP_WIN_MAX_IN
+# 'unconstrained' (all features mutable) is added in code as the reference
