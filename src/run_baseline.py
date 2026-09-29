@@ -18,8 +18,11 @@ def metrics(y, p):
                 recall=recall_score(y, yh), fpr=fp / max(fp + tn, 1))
 
 data = {n: load(n) for n in C["datasets"]}
-names = feature_names(data["unsw"][0])
-assert names == feature_names(data["cic18"][0]), "feature sets differ between datasets"
+f_u, f_c = feature_names(data["unsw"][0]), feature_names(data["cic18"][0])
+names = [c for c in f_u if c in set(f_c)]
+print("using", len(names), "shared features; dropped:", sorted(set(f_u) ^ set(f_c)))
+for n in data:
+    data[n] = tuple(d[names + ["Label", "Attack"]] for d in data[n])
 profiles = load_profiles(names)
 
 for seed in C["model_seeds"]:
