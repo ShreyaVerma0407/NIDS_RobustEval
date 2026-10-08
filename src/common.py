@@ -45,3 +45,7 @@ def repair(prep, Z, Z0, mask, names):
             X[:, ix[a]] = np.maximum(X[:, ix[a]], X[:, ix[b]])
     Zr = prep.transform(X)
     return np.where(mask > 0, Zr, Z0).astype("float32")
+
+def load_inc(names, path="configs/profiles.yaml"):
+    lst = yaml.safe_load(open(path)).get("increase_only", [])
+    return np.array([1.0 if n in lst else 0.0 for n in names], "float32")
