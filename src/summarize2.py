@@ -8,9 +8,11 @@ def ci(x):
     return stats.t.ppf(0.975, len(x) - 1) * x.sem() if len(x) > 1 else np.nan
 
 def tab(df, idx, col, val):
-    m = df.pivot_table(index=idx, columns=col, values=val, aggfunc="mean")
-    c = df.pivot_table(index=idx, columns=col, values=val, aggfunc=ci)
-    return m.round(3).astype(str) + "±" + c.round(3).astype(str)
+    g = df.groupby(idx + [col])[val]
+    m, c = g.mean(), g.apply(ci)
+    s = pd.Series([f"{a:.3f}" if np.isnan(b) else f"{a:.3f}±{b:.3f}"
+                   for a, b in zip(m, c)], index=m.index)
+    return s.unstack(col)
 
 print("seeds:", sorted(r.seed.unique()))
 print("\n=== Cross-dataset clean AUC: all features vs no-shortcut ===")
