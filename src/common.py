@@ -25,7 +25,13 @@ class Prep:
         return np.expm1(Z * self.rng + self.lo)
 
 def load_profiles(names, path="configs/profiles.yaml"):
-    prof = yaml.safe_load(open(path))["profiles"]
+    y = yaml.safe_load(open(path))
+    prof = {k: list(v) for k, v in y["profiles"].items()}
+    allg = []
+    for g, lst in y.get("groups", {}).items():
+        prof[f"medium+{g}"] = prof["medium"] + lst
+        allg += lst
+    prof["strong"] = prof["medium"] + allg
     out = {}
     for k, lst in prof.items():
         miss = [n for n in lst if n not in names]

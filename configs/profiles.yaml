@@ -1,4 +1,4 @@
-increase_only:      # padding / delay model: attacker can add, not remove
+increase_only:
   - FLOW_DURATION_MILLISECONDS
   - DURATION_IN
   - IN_BYTES
@@ -9,49 +9,26 @@ increase_only:      # padding / delay model: attacker can add, not remove
   - SHORTEST_FLOW_PKT
   - MIN_IP_PKT_LEN
   - MAX_IP_PKT_LEN
+
 profiles:
-  weak:      # attacker can only add delays
+  weak:      # pacing only
     - FLOW_DURATION_MILLISECONDS
-    - SRC_TO_DST_IAT_MIN
-    - SRC_TO_DST_IAT_MAX
-    - SRC_TO_DST_IAT_AVG
-    - SRC_TO_DST_IAT_STDDEV
-  medium:    # weak + packet-size padding on the attacker's side
-    - FLOW_DURATION_MILLISECONDS
-    - SRC_TO_DST_IAT_MIN
-    - SRC_TO_DST_IAT_MAX
-    - SRC_TO_DST_IAT_AVG
-    - SRC_TO_DST_IAT_STDDEV
-    - IN_BYTES
-    - SRC_TO_DST_SECOND_BYTES
-    - LONGEST_FLOW_PKT
-    - SHORTEST_FLOW_PKT
-    - MIN_IP_PKT_LEN
-    - MAX_IP_PKT_LEN
-    - NUM_PKTS_UP_TO_128_BYTES
-    - NUM_PKTS_128_TO_256_BYTES
-    - NUM_PKTS_256_TO_512_BYTES
-    - NUM_PKTS_512_TO_1024_BYTES
-    - NUM_PKTS_1024_TO_1514_BYTES
-  strong:    # medium + extra packets, size bins, TTL, window (no flags)
+    - DURATION_IN
+  medium:    # weak + padding / packet-size and rate changes
     - FLOW_DURATION_MILLISECONDS
     - DURATION_IN
     - IN_BYTES
-    - IN_PKTS
     - SRC_TO_DST_SECOND_BYTES
     - SRC_TO_DST_AVG_THROUGHPUT
     - LONGEST_FLOW_PKT
     - SHORTEST_FLOW_PKT
     - MIN_IP_PKT_LEN
     - MAX_IP_PKT_LEN
-    - NUM_PKTS_UP_TO_128_BYTES
-    - NUM_PKTS_128_TO_256_BYTES
-    - NUM_PKTS_256_TO_512_BYTES
-    - NUM_PKTS_512_TO_1024_BYTES
-    - NUM_PKTS_1024_TO_1514_BYTES
-    - MIN_TTL
-    - MAX_TTL
-    - TCP_WIN_MAX_IN
-    - RETRANSMITTED_IN_BYTES
-    - RETRANSMITTED_IN_PKTS
-# 'unconstrained' (all features mutable) is added in code as the reference
+
+groups:      # each is tested as medium+group; strong = medium + ALL groups
+  pkts: [IN_PKTS]
+  bins: [NUM_PKTS_UP_TO_128_BYTES, NUM_PKTS_128_TO_256_BYTES, NUM_PKTS_256_TO_512_BYTES,
+         NUM_PKTS_512_TO_1024_BYTES, NUM_PKTS_1024_TO_1514_BYTES]
+  ttl:  [MIN_TTL, MAX_TTL]
+  win:  [TCP_WIN_MAX_IN]
+  retx: [RETRANSMITTED_IN_BYTES, RETRANSMITTED_IN_PKTS]

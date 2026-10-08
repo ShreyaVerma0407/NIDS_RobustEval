@@ -14,5 +14,5 @@ datasets:
     path: data/raw/NF-CSE-CIC-IDS2018-v2/data/NF-CSE-CIC-IDS2018-v2.csv
 
 attack:
-  eps: [0.05, 0.1, 0.2]
+  factors: [1.25, 1.5, 2.0, 4.0]    # max multiplicative change of (x+1) per mutable feature
   steps: 10
