@@ -78,7 +78,7 @@ profiles = load_profiles(names)
 inc = load_inc(names)
 
 
-for seed in C["model_seeds"]:
+for seed in C["baseline_seeds"]:
 
     for A, B in [("unsw", "cic18"), ("cic18", "unsw")]:
 
@@ -159,14 +159,7 @@ for seed in C["model_seeds"]:
 
                     Za = Z.copy()
 
-                    adv = pgd(
-                        models["mlp"],
-                        Z[mal],
-                        evec,
-                        C["attack"]["steps"],
-                        mask,
-                        inc,
-                    )
+                    adv = pgd(models["mlp"], Z[mal], evec, C["attack"]["steps"], mask, (np.zeros_like(inc) if pname == "unconstrained" else inc))
 
                     Za[mal] = repair(
                         prep,

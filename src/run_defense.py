@@ -1,3 +1,4 @@
+import time
 import numpy as np, pandas as pd, torch, torch.nn.functional as F
 from pathlib import Path
 from sklearn.model_selection import train_test_split
@@ -7,7 +8,7 @@ from models import MLP, train_mlp, proba_mlp, train_xgb, train_rf
 from attacks import pgd
 
 C = cfg()
-SEEDS = C.get("model_seeds", [0])
+SEEDS = C["model_seeds"]
 FACTORS = [2.0, 4.0]
 EVAL_PROFILES = ["medium", "strong", "unconstrained"]
 TRAIN_FACTOR = 2.0
@@ -26,12 +27,14 @@ inc = load_inc(names)
 zero = np.zeros(len(names), "float32")
 rows = []
 
-def R(**k): rows.append(k)
+def R(**k):
+    rows.append(k)
 
 def mets(y, p):
     yh = p >= 0.5
     fp = (yh & (y == 0)).sum(); tn = ((~yh) & (y == 0)).sum()
-    return dict(f1=f1_score(y, yh), recall=recall_score(y, yh), fpr=fp / max(fp + tn, 1), auc=roc_auc_score(y, p))
+    return dict(f1=f1_score(y, yh), recall=recall_score(y, yh),
+                fpr=fp / max(fp + tn, 1), auc=roc_auc_score(y, p))
 
 def train_mlp_at(X, y, seed, mask, inc_v, evec, steps=5, epochs=8, bs=1024, lr=1e-3):
     torch.manual_seed(seed)
@@ -50,7 +53,7 @@ def train_mlp_at(X, y, seed, mask, inc_v, evec, steps=5, epochs=8, bs=1024, lr=1
     return m.eval()
 
 def rs_attack(f, Z, ev, mask, ic, iters, rng):
-    """Query-based black-box random search; uses only model output probabilities."""
+    """Query-based black-box random search; uses only output probabilities."""
     lo = np.clip(Z - ev * (1 - ic), 0, 1); hi = np.clip(Z + ev, 0, 1)
     best = Z.copy(); pb = f(best)
     for _ in range(iters):
@@ -63,14 +66,20 @@ def rs_attack(f, Z, ev, mask, ic, iters, rng):
 
 def fit3(Z, y, seed):
     m = {"mlp": train_mlp(Z, y, seed), "xgb": train_xgb(Z, y, seed), "rf": train_rf(Z, y, seed)}
-    return {"mlp": lambda X: proba_mlp(m["mlp"], X),
+    pred = {"mlp": lambda X: proba_mlp(m["mlp"], X),
             "xgb": lambda X: m["xgb"].predict_proba(X)[:, 1],
-            "rf": lambda X: m["rf"].predict_proba(X)[:, 1]}, m
+            "rf": lambda X: m["rf"].predict_proba(X)[:, 1]}
+    return pred, m
+
+def save():
+    Path("results/tables").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv("results/tables/defense_results.csv", index=False)
 
 for seed in SEEDS:
     for A, B in [("unsw", "cic18"), ("cic18", "unsw")]:
-        seed_all(seed); rng = np.random.default_rng(seed)
-        tr, te = train_test_split(data[A], test_size=C["test_size"], stratify=data[A]["Attack"], random_state=seed)
+        t0 = time.time(); seed_all(seed); rng = np.random.default_rng(seed)
+        tr, te = train_test_split(data[A], test_size=C["test_size"],
+                                  stratify=data[A]["Attack"], random_state=seed)
         prep = Prep().fit(tr[names].to_numpy())
         Ztr = prep.transform(tr[names].to_numpy()); ytr = tr["Label"].to_numpy()
         Zte = prep.transform(te[names].to_numpy()); yte = te["Label"].to_numpy()
@@ -82,7 +91,7 @@ for seed in SEEDS:
             R(**base, exp="clean_in", model=k, **mets(yte, f(Zte)))
             R(**base, exp="clean_cross", model=k, **mets(yB, f(ZB)))
 
-        # shortcut-feature ablation (cross-dataset)
+        # shortcut-feature ablation
         n2 = [n for n in names if n not in SHORTCUT]
         p2 = Prep().fit(tr[n2].to_numpy())
         pred2, _ = fit3(p2.transform(tr[n2].to_numpy()), ytr, seed)
@@ -91,7 +100,7 @@ for seed in SEEDS:
             R(**base, exp="clean_in_noshortcut", model=k, **mets(yte, f(Z2te)))
             R(**base, exp="clean_cross_noshortcut", model=k, **mets(yB, f(Z2B)))
 
-        # defenses (MLP)
+        # defended MLPs
         evt = (np.log(TRAIN_FACTOR) / prep.rng).astype("float32")
         defended = {"std": std["mlp"],
                     "at_unc": train_mlp_at(Ztr, ytr, seed, profiles["unconstrained"], zero, evt),
@@ -112,8 +121,21 @@ for seed in SEEDS:
                     R(**base, exp="defense_attack", model=dn, profile=pn, factor=fct,
                       asr=(det & (pa < 0.5)).sum() / max(det.sum(), 1),
                       recall=recall_score(yte, pa >= 0.5), ndet=int(det.sum()))
+            # gradient-masking check: stronger and gradient-free attacks on the defended MLP
+            sub_i = rng.choice(np.where(mal)[0], size=min(N_BB, int(mal.sum())), replace=False)
+            Zs_ = Zte[sub_i]; fm = (lambda X, m=dm: proba_mlp(m, X))
+            dets = fm(Zs_) >= 0.5
+            if dets.sum() > 0:
+                for pn in ["strong", "unconstrained"]:
+                    mk = profiles[pn]; ic = zero if pn == "unconstrained" else inc
+                    ev = (np.log(4.0) / prep.rng).astype("float32")
+                    for an, adv in {"pgd50": pgd(dm, Zs_, ev, 50, mk, ic),
+                                    "blackbox_rs": rs_attack(fm, Zs_, ev, mk, ic, BB_ITERS, rng)}.items():
+                        pa = fm(repair(prep, adv, Zs_, mk, names))
+                        R(**base, exp="defense_check", model=dn, profile=pn, factor=4.0, attack=an,
+                          asr=(dets & (pa < 0.5)).sum() / dets.sum(), ndet=int(dets.sum()))
 
-        # trees: transfer vs query-based black-box, same flows
+        # trees: transfer vs query-based black-box on the same flows
         sub = rng.choice(np.where(mal)[0], size=min(N_BB, int(mal.sum())), replace=False)
         Zs = Zte[sub]
         for k in ["xgb", "rf"]:
@@ -129,7 +151,6 @@ for seed in SEEDS:
                         pa = f(repair(prep, adv, Zs, mk, names))
                         R(**base, exp="trees_attack", model=k, profile=pn, factor=fct, attack=an,
                           asr=(detk & (pa < 0.5)).sum() / detk.sum(), ndet=int(detk.sum()))
-        Path("results/tables").mkdir(parents=True, exist_ok=True)
-        pd.DataFrame(rows).to_csv("results/tables/defense_results.csv", index=False)
-        print(f"seed {seed} train {A} done")
+        save()
+        print(f"seed {seed} train {A} done in {time.time()-t0:.0f}s", flush=True)
 print("done")

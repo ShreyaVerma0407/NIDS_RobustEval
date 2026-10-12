@@ -40,10 +40,14 @@ def load_profiles(names, path="configs/profiles.yaml"):
     out["unconstrained"] = np.ones(len(names), "float32")
     return out
 
+def load_inc(names, path="configs/profiles.yaml"):
+    lst = yaml.safe_load(open(path)).get("increase_only", [])
+    return np.array([1.0 if n in lst else 0.0 for n in names], "float32")
+
 RULES = [("MAX_IP_PKT_LEN", "MIN_IP_PKT_LEN"), ("LONGEST_FLOW_PKT", "SHORTEST_FLOW_PKT")]
 
 def repair(prep, Z, Z0, mask, names):
-    """Post-hoc validity repair: ordering rules, then re-freeze immutable features."""
+    """Ordering rules (max>=min), then re-freeze immutable features."""
     X = prep.inverse(Z)
     ix = {n: i for i, n in enumerate(names)}
     for a, b in RULES:
@@ -51,7 +55,3 @@ def repair(prep, Z, Z0, mask, names):
             X[:, ix[a]] = np.maximum(X[:, ix[a]], X[:, ix[b]])
     Zr = prep.transform(X)
     return np.where(mask > 0, Zr, Z0).astype("float32")
-
-def load_inc(names, path="configs/profiles.yaml"):
-    lst = yaml.safe_load(open(path)).get("increase_only", [])
-    return np.array([1.0 if n in lst else 0.0 for n in names], "float32")

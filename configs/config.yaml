@@ -1,18 +1,12 @@
 seed: 42
-model_seeds: [0]
-
+model_seeds: [0, 1, 2, 3, 4]
+baseline_seeds: [0, 1, 2]
 test_size: 0.3
-
 cap_attack: 40000
 cap_benign: 150000
-
 datasets:
-  unsw:
-    path: data/raw/NF-UNSW-NB15-v2/data/NF-UNSW-NB15-v2.csv
-
-  cic18:
-    path: data/raw/NF-CSE-CIC-IDS2018-v2/data/NF-CSE-CIC-IDS2018-v2.csv
-
+  unsw:  {path: NF-UNSW-NB15-v2/data/NF-UNSW-NB15-v2.csv}
+  cic18: {path: NF-CSE-CIC-IDS2018-v2/data/NF-CSE-CIC-IDS2018-v2.csv}
 attack:
-  factors: [1.25, 1.5, 2.0, 4.0]    # max multiplicative change of (x+1) per mutable feature
+  factors: [1.25, 1.5, 2.0, 4.0]
   steps: 10
